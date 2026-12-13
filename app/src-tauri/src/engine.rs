@@ -4,6 +4,7 @@
 //! step fails, the recorded undos run in reverse order.
 
 use crate::backup;
+use crate::optimize;
 use crate::os::{winget_args, Os};
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +24,8 @@ pub enum Step {
     /// `restart` (program + args) is used to undo the stop.
     Stop { tool: String, program: Option<String>, args: Vec<String>, process: Option<String>, restart: Option<Vec<String>> },
     RestoreOriginals,
+    /// Puts back the values changed by the "Speed up" tweaks.
+    RestoreTweaks { tweaks: Vec<String> },
     /// Sets one value (dotted key) inside a YAML or JSON config file.
     SetConfigValue { tool: String, file: String, format: String, key: String, value: serde_json::Value },
     /// Replaces a config file with the content shipped by a theme.
@@ -55,6 +58,8 @@ pub enum Undo {
     WingetUninstall(String),
     WingetInstall(String),
     RunKey { name: String, prev: Option<String> },
+    /// A value under HKCU as it was (`None`: it did not exist).
+    Registry { key: String, name: String, prev: Option<(String, String)> },
     Kill(String),
     /// Put a scheduled task back as it was.
     Task { name: String, prev: bool },
@@ -254,6 +259,15 @@ fn apply(os: &dyn Os, step: &Step, undos: &mut Vec<Undo>) -> Result<(), String> 
             undos.push(Undo::Wallpaper { prev: os.wallpaper_get() });
             os.wallpaper_set(&path)
         }
+        Step::RestoreTweaks { .. } => {
+            let path = optimize::backup_path(os);
+            let prev = os.read(&path).map_err(|e| format!("{path}: {e}"))?;
+            undos.push(Undo::WriteFile { path, prev });
+            for (key, name, prev) in optimize::current_values(os) {
+                undos.push(Undo::Registry { key, name, prev });
+            }
+            optimize::restore(os, &[]).map(|_| ())
+        }
         Step::RestoreOriginals => {
             for (path, prev) in backup::restore_originals(os)? {
                 undos.push(Undo::WriteFile { path, prev });
@@ -265,6 +279,9 @@ fn apply(os: &dyn Os, step: &Step, undos: &mut Vec<Undo>) -> Result<(), String> 
 
 fn undo(os: &dyn Os, u: &Undo) -> Result<(), String> {
     match u {
+        Undo::Registry { key, name, prev: Some((kind, data)) } => os.reg_set(key, name, kind, data),
+        Undo::Registry { key, name, prev: None } if os.reg_get(key, name).is_none() => Ok(()),
+        Undo::Registry { key, name, prev: None } => os.reg_del(key, name),
         Undo::WriteFile { path, prev: Some(c) } => os.write(path, c).map_err(|e| format!("{path}: {e}")),
         Undo::WriteFile { path, prev: None } => os.remove_file(path).map_err(|e| format!("{path}: {e}")),
         Undo::WingetUninstall(id) => winget(os, "uninstall", id).map(|_| ()),

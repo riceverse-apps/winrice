@@ -4,7 +4,7 @@ Personalize o Windows 11 com um clique: um catálogo de ferramentas de "rice" da
 
 [English](README.md)
 
-> **Status: em desenvolvimento, ainda sem versão pública.** O código compila e os testes automáticos passam. As instalações, os caminhos e os comandos de iniciar e parar de 19 das 20 ferramentas foram verificados num Windows Sandbox limpo ([o que foi verificado](docs/verified-tools.md), em inglês), mas os fluxos do próprio WinRice (toggles, temas, desfazer, widget) **ainda não foram exercitados** lá. Não rode numa máquina em que você não possa experimentar.
+> **Status: em desenvolvimento, apenas pré-lançamentos.** O código compila e os testes automáticos passam. As instalações, os caminhos e os comandos de iniciar e parar de 19 das 20 ferramentas foram verificados num Windows Sandbox limpo ([o que foi verificado](docs/verified-tools.md), em inglês), mas os fluxos do próprio WinRice (toggles, temas, desfazer, widget) **ainda não foram exercitados** lá. Não rode numa máquina em que você não possa experimentar.
 
 ## O que faz
 
@@ -12,11 +12,21 @@ Personalize o Windows 11 com um clique: um catálogo de ferramentas de "rice" da
 - **Seguro por construção**: toda mudança passa por um único Transaction Engine (plano → backup → aplicar → verificar → confirmar ou desfazer). Se um passo falhar, tudo o que já foi feito é desfeito.
 - **Modo de teste**: aplica por 30 segundos; se você não confirmar, volta sozinho. Atalho de emergência: `Ctrl + Alt + Shift + R`.
 - **Conflitos e compatibilidade**: ferramentas que conflitam são bloqueadas com explicação (ou o outro lado é desligado para você); ferramentas que não suportam sua build do Windows ficam desativadas. Um watchdog do Explorer desfaz loop de travamentos.
+- **Acelerar (PC fraco)**: ajustes leves e reversíveis, só do usuário atual e sem pedir administrador, mais sugestões conforme o hardware. Vêm marcados apenas os que mudam a aparência; os que mudam o funcionamento são opcionais e dizem o que você perde. "Voltar ao Windows original" desfaz todos.
 - **Biblioteca de temas**: 5 temas oficiais, aplicação total ou parcial, desfazer, importar por link do GitHub, salvar seu setup como tema, exportar `.zip`, sincronizar a paleta e um fluxo guiado para enviar um tema à biblioteca oficial.
 - **Perfis e "Pausar customizações"**: troque o conjunto de ferramentas ligadas com um clique.
 - **Widget**: painel na bandeja e widget flutuante com ligar/desligar rápido, perfis e informações de hardware em tempo real (CPU, RAM, discos, rede, bateria). Temperaturas, ventoinhas e uso da GPU exigem um helper com privilégios que **ainda não existe**.
 - **Histórico com desfazer** (da mudança mais recente para trás), favoritos, modo claro/escuro/sistema e cor de destaque.
 - **Sem telemetria.** Nada sai do seu computador, exceto os downloads que você pede (GitHub, winget).
+
+## Instalar
+
+1. Baixe o instalador na página de [Releases](https://github.com/riceverse-apps/winrice/releases), junto com o arquivo `.sha256`.
+2. Confira o download no PowerShell e compare o resultado com o que está no `.sha256`:
+   ```powershell
+   Get-FileHash .\nome-do-instalador -Algorithm SHA256
+   ```
+3. O instalador **não é assinado**, então o Windows SmartScreen pode avisar "O Windows protegeu o computador". Só se o SHA-256 conferir: clique em **Mais informações** e depois em **Executar assim mesmo**.
 
 ## Desenvolvimento
 

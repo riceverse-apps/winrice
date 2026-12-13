@@ -133,7 +133,8 @@
       "restore_originals": "Put back the original version of every config file WinRice changed",
       "set_config_value": "Change one option in the config file of {tool}",
       "set_task_on": "Turn on the sign-in task of {tool} (may ask for administrator permission)",
-      "set_task_off": "Turn off the sign-in task of {tool} so it does not come back after a restart (may ask for administrator permission)"
+      "set_task_off": "Turn off the sign-in task of {tool} so it does not come back after a restart (may ask for administrator permission)",
+      "restore_tweaks": "Undo the speed-up tweaks: {tweaks}"
     },
     "tryButton": "Try for 30 seconds"
   },
@@ -513,7 +514,7 @@
     "suggestionsTitle": "Suggestions for this PC",
     "suggestionsText": "Based on what your PC has right now. WinRice does not change these for you; they are advice.",
     "tweaksTitle": "Safe tweaks",
-    "tweaksText": "Ticked items are the recommended set for a weak PC. Optional ones change how Windows looks, so they start unticked.",
+    "tweaksText": "Ticked items only change how Windows looks. The others change what it does, so read the warning before ticking them.",
     "selectRecommended": "Select recommended",
     "apply": "Apply {n} selected",
     "applied": "Done: {n} tweak(s) applied.",
@@ -525,11 +526,6 @@
     "needsSignOut": "needs sign-out",
     "optional": "optional",
     "on": "applied",
-    "impact": {
-      "high": "big help",
-      "medium": "helps",
-      "low": "small help"
-    },
     "level": {
       "high": "important",
       "medium": "worth it",
@@ -610,6 +606,13 @@
         "title": "Turn on Storage Sense",
         "text": "It cleans temporary files for you. Settings > System > Storage > Storage Sense."
       }
+    },
+    "warn": {
+      "background-apps": "You may lose: notifications from Store apps (messages, e-mail) while they are closed.",
+      "game-dvr": "You lose: recording clips of your games with the Xbox Game Bar.",
+      "startup-delay": "Sign-in may feel heavier for a moment, because startup programs all begin at once.",
+      "thumbnails": "You lose: picture and video previews in folders.",
+      "drag-contents": "You will see only an outline while moving a window."
     }
   }
 }

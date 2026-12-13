@@ -133,7 +133,8 @@
       "restore_originals": "Devolver a versão original de cada arquivo de configuração que o WinRice alterou",
       "set_config_value": "Mudar uma opção no arquivo de configuração de {tool}",
       "set_task_on": "Ligar a tarefa de login de {tool} (pode pedir permissão de administrador)",
-      "set_task_off": "Desligar a tarefa de login de {tool}, para que ela não volte depois de reiniciar (pode pedir permissão de administrador)"
+      "set_task_off": "Desligar a tarefa de login de {tool}, para que ela não volte depois de reiniciar (pode pedir permissão de administrador)",
+      "restore_tweaks": "Desfazer os ajustes de velocidade: {tweaks}"
     },
     "tryButton": "Testar por 30 segundos"
   },
@@ -513,7 +514,7 @@
     "suggestionsTitle": "Sugestões para este PC",
     "suggestionsText": "Com base no que seu PC tem agora. O WinRice não muda isso por você; são conselhos.",
     "tweaksTitle": "Ajustes seguros",
-    "tweaksText": "Os itens marcados são o conjunto recomendado para PC fraco. Os opcionais mudam a aparência do Windows, por isso começam desmarcados.",
+    "tweaksText": "Os itens marcados mudam só a aparência. Os outros mudam o funcionamento, então leia o aviso antes de marcar.",
     "selectRecommended": "Marcar os recomendados",
     "apply": "Aplicar {n} selecionados",
     "applied": "Pronto: {n} ajuste(s) aplicado(s).",
@@ -525,11 +526,6 @@
     "needsSignOut": "pede sair e entrar",
     "optional": "opcional",
     "on": "aplicado",
-    "impact": {
-      "high": "ajuda muito",
-      "medium": "ajuda",
-      "low": "ajuda pouco"
-    },
     "level": {
       "high": "importante",
       "medium": "vale a pena",
@@ -610,6 +606,13 @@
         "title": "Ligue o Sensor de Armazenamento",
         "text": "Ele limpa arquivos temporários sozinho. Configurações > Sistema > Armazenamento > Sensor de Armazenamento."
       }
+    },
+    "warn": {
+      "background-apps": "Você pode perder: avisos de apps da Microsoft Store (mensagens, e-mail) enquanto estiverem fechados.",
+      "game-dvr": "Você perde: a gravação de trechos dos jogos pelo Xbox Game Bar.",
+      "startup-delay": "O início pode ficar mais pesado por um momento, porque os programas de inicialização abrem todos juntos.",
+      "thumbnails": "Você perde: as prévias de fotos e vídeos nas pastas.",
+      "drag-contents": "Ao mover uma janela você verá só o contorno."
     }
   }
 }

@@ -86,8 +86,8 @@ const selectRecommended = () => (picked.value = new Set(tweaks.value.filter((x) 
           <span class="info">
             <strong>{{ t("optimize.tweak." + x.id + ".title") }}</strong>
             <span class="muted">{{ t("optimize.tweak." + x.id + ".text") }}</span>
+            <span v-if="!x.recommended" class="warn">{{ t("optimize.warn." + x.id) }}</span>
             <span class="tags">
-              <span class="tag">{{ t("optimize.impact." + x.impact) }}</span>
               <span v-if="x.restart" class="tag">{{ t("optimize.needsSignOut") }}</span>
               <span v-if="!x.recommended" class="tag">{{ t("optimize.optional") }}</span>
               <span v-if="x.optimized" class="tag done">{{ t("optimize.on") }}</span>
@@ -113,6 +113,7 @@ ul { list-style: none; padding: 0; margin: 8px 0; }
 .tweaks li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
 .tweaks label { display: flex; gap: 10px; align-items: flex-start; flex: 1; cursor: pointer; }
 .info { display: flex; flex-direction: column; gap: 2px; }
+.warn { font-size: 0.85rem; border-left: 3px solid var(--warning); padding-left: 8px; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .tag { font-size: 0.72rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); }
 .tag.done { border-color: var(--success); }

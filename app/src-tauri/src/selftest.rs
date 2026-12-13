@@ -145,6 +145,21 @@ fn run(path: String) -> i32 {
         Ok(format!("{} cores, RAM {} MB, {}", a.cpu.per_core.len(), a.ram.total / 1_048_576, a.system.os))
     });
 
+    check!("speed-up tweaks: apply every one, then restore the registry exactly", {
+        use crate::optimize::{self, TWEAKS};
+        let read = |os: &RealOs| -> Vec<Option<(String, String)>> { TWEAKS.iter().flat_map(|t| t.values).map(|v| os.reg_get(v.key, v.name)).collect() };
+        let before = read(&t.os);
+        let ids: Vec<String> = TWEAKS.iter().map(|x| x.id.to_string()).collect();
+        optimize::apply(&t.os, &ids)?;
+        let missed: Vec<&str> = optimize::status(&t.os).iter().filter(|s| !s.optimized).map(|s| s.id).collect();
+        ensure(missed.is_empty(), &format!("not applied: {missed:?}"))?;
+        let plan = actions::plan_restore(&t.os, &t.all, &[], false);
+        t.run_plan(&plan)?;
+        ensure(read(&t.os) == before, "the registry differs from before the tweaks")?;
+        ensure(optimize::restorable(&t.os).is_empty(), "backup left behind")?;
+        Ok(format!("{} values applied and restored", before.len()))
+    });
+
     check!("history database opens, logs and computes undoable entries", {
         let p = root.join("selftest-state.db");
         let _ = std::fs::remove_file(&p);

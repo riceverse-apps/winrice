@@ -22,11 +22,9 @@ pub struct Value {
 
 pub struct Tweak {
     pub id: &'static str,
-    /// `high`, `medium` or `low`: how much it is expected to help on a weak PC.
-    pub impact: &'static str,
     /// Takes full effect only after signing out and in again.
     pub restart: bool,
-    /// Part of the one-click "weak PC" selection.
+    /// Ticked by default: only tweaks that change looks, never what Windows does.
     pub recommended: bool,
     pub values: &'static [Value],
 }
@@ -42,34 +40,29 @@ const fn v(key: &'static str, name: &'static str, kind: &'static str, data: &'st
 pub static TWEAKS: &[Tweak] = &[
     Tweak {
         id: "animations",
-        impact: "medium",
         restart: true,
         recommended: true,
         values: &[
             v(r"Control Panel\Desktop\WindowMetrics", "MinAnimate", "REG_SZ", "0"),
             v(ADV, "TaskbarAnimations", "REG_DWORD", "0"),
-            v(r"Software\Microsoft\Windows\DWM", "EnableAeroPeek", "REG_DWORD", "0"),
         ],
     },
     Tweak {
         id: "transparency",
-        impact: "medium",
         restart: false,
         recommended: true,
         values: &[v(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", "REG_DWORD", "0")],
     },
     Tweak {
         id: "menu-delay",
-        impact: "low",
         restart: true,
         recommended: true,
         values: &[v(DESKTOP, "MenuShowDelay", "REG_SZ", "0")],
     },
     Tweak {
         id: "background-apps",
-        impact: "high",
         restart: false,
-        recommended: true,
+        recommended: false,
         values: &[
             v(r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", "REG_DWORD", "1"),
             v(r"Software\Microsoft\Windows\CurrentVersion\Search", "BackgroundAppGlobalToggle", "REG_DWORD", "0"),
@@ -77,7 +70,6 @@ pub static TWEAKS: &[Tweak] = &[
     },
     Tweak {
         id: "suggestions",
-        impact: "low",
         restart: false,
         recommended: true,
         values: &[
@@ -92,9 +84,8 @@ pub static TWEAKS: &[Tweak] = &[
     },
     Tweak {
         id: "game-dvr",
-        impact: "medium",
         restart: false,
-        recommended: true,
+        recommended: false,
         values: &[
             v(r"System\GameConfigStore", "GameDVR_Enabled", "REG_DWORD", "0"),
             v(r"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", "REG_DWORD", "0"),
@@ -102,23 +93,19 @@ pub static TWEAKS: &[Tweak] = &[
     },
     Tweak {
         id: "startup-delay",
-        impact: "medium",
         restart: true,
-        recommended: true,
+        recommended: false,
         values: &[v(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", "REG_DWORD", "0")],
     },
-    // Not part of the one-click selection: they change how Windows looks or behaves in a way
-    // some people notice, so they stay opt-in.
+    // The rest is opt-in too: each one has a warning in the UI saying what you lose.
     Tweak {
         id: "thumbnails",
-        impact: "medium",
         restart: false,
         recommended: false,
         values: &[v(ADV, "IconsOnly", "REG_DWORD", "1")],
     },
     Tweak {
         id: "drag-contents",
-        impact: "low",
         restart: true,
         recommended: false,
         values: &[v(DESKTOP, "DragFullWindows", "REG_SZ", "0")],
@@ -128,7 +115,6 @@ pub static TWEAKS: &[Tweak] = &[
 #[derive(Debug, Clone, Serialize)]
 pub struct TweakStatus {
     pub id: &'static str,
-    pub impact: &'static str,
     pub restart: bool,
     pub recommended: bool,
     /// Every value already has the lighter setting.
@@ -147,7 +133,7 @@ struct Saved {
 
 type Backup = BTreeMap<String, Vec<Saved>>;
 
-fn backup_path(os: &dyn Os) -> String {
+pub fn backup_path(os: &dyn Os) -> String {
     format!("{}\\optimize-backup.json", os.data_dir())
 }
 
@@ -156,6 +142,13 @@ fn load_backup(os: &dyn Os) -> Backup {
 }
 
 fn save_backup(os: &dyn Os, b: &Backup) -> Result<(), String> {
+    // No file means "nothing to restore" (the uninstaller looks for it).
+    if b.is_empty() {
+        return match os.read(&backup_path(os)) {
+            Ok(None) => Ok(()),
+            _ => os.remove_file(&backup_path(os)).map_err(|e| e.to_string()),
+        };
+    }
     let json = serde_json::to_string_pretty(b).map_err(|e| e.to_string())?;
     os.write(&backup_path(os), &json).map_err(|e| e.to_string())
 }
@@ -170,7 +163,6 @@ pub fn status(os: &dyn Os) -> Vec<TweakStatus> {
         .iter()
         .map(|t| TweakStatus {
             id: t.id,
-            impact: t.impact,
             restart: t.restart,
             recommended: t.recommended,
             optimized: is_optimized(os, t),
@@ -182,6 +174,8 @@ pub fn status(os: &dyn Os) -> Vec<TweakStatus> {
 fn put_back(os: &dyn Os, saved: &Saved) -> Result<(), String> {
     match &saved.prev {
         Some((kind, data)) => os.reg_set(&saved.key, &saved.name, kind, data),
+        // Deleting a value that is already gone fails in `reg`, and there is nothing to do anyway.
+        None if os.reg_get(&saved.key, &saved.name).is_none() => Ok(()),
         None => os.reg_del(&saved.key, &saved.name),
     }
 }
@@ -229,6 +223,19 @@ pub fn apply(os: &dyn Os, ids: &[String]) -> Result<usize, String> {
         return Err(e);
     }
     Ok(changed)
+}
+
+/// Tweaks WinRice can put back.
+pub fn restorable(os: &dyn Os) -> Vec<String> {
+    load_backup(os).into_keys().collect()
+}
+
+/// Current value of everything a restore would touch: (key, name, value), to be able to undo it.
+pub fn current_values(os: &dyn Os) -> Vec<(String, String, Option<(String, String)>)> {
+    load_backup(os).into_values().flatten().map(|s| {
+        let now = os.reg_get(&s.key, &s.name);
+        (s.key, s.name, now)
+    }).collect()
 }
 
 /// Puts the saved original values back for the given tweaks (all of them when `ids` is empty).

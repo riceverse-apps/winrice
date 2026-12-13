@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export interface TweakStatus { id: string; impact: "high" | "medium" | "low"; restart: boolean; recommended: boolean; optimized: boolean; restorable: boolean }
+export interface TweakStatus { id: string; restart: boolean; recommended: boolean; optimized: boolean; restorable: boolean }
 export interface OptimizeSuggestion { id: string; level: "high" | "medium" | "info" }
 
 export type I18nText = Record<string, string>;

@@ -1,5 +1,8 @@
 //! Weak-PC optimizer: apply, restore, rollback and suggestions.
 
+use crate::actions;
+use crate::engine::{self, Step};
+use crate::manifest;
 use crate::hardware::{Battery, Cpu, DiskInfo, Net, Ram, Sensors, Snapshot, SystemStat};
 use crate::optimize::{self, parse_reg_query, TWEAKS};
 use crate::os::fake::{FakeOs, World};
@@ -117,4 +120,47 @@ fn suggestions_follow_the_hardware() {
     }
     assert!(has(&strong, "power_plan"));
     assert!(has(&optimize::suggest(&snap(8, 50.0, 50, 1)), "ram_ok"));
+}
+
+#[test]
+fn only_looks_are_ticked_by_default() {
+    let ticked: Vec<&str> = TWEAKS.iter().filter(|t| t.recommended).map(|t| t.id).collect();
+    assert_eq!(ticked, ["animations", "transparency", "menu-delay", "suggestions"]);
+}
+
+#[test]
+fn restore_original_windows_also_restores_the_tweaks() {
+    let mut w = World::default();
+    w.registry.insert(r"Control Panel\Desktop|MenuShowDelay".into(), ("REG_SZ".into(), "400".into()));
+    let os = FakeOs::new(w);
+    let before = os.machine();
+    optimize::apply(&os, &all_recommended()).unwrap();
+    let plan = actions::plan_restore(&os, &manifest::all(), &[], false);
+    assert!(plan.steps.iter().any(|s| matches!(s, Step::RestoreTweaks { tweaks } if tweaks.len() == 4)));
+    assert!(engine::run(&os, &plan).ok);
+    assert_eq!(os.machine(), before);
+    assert!(optimize::restorable(&os).is_empty());
+    let again = actions::plan_restore(&os, &manifest::all(), &[], false);
+    assert!(!again.steps.iter().any(|s| matches!(s, Step::RestoreTweaks { .. })));
+}
+
+#[test]
+fn a_failure_while_restoring_keeps_the_tweaks_and_their_backup() {
+    let os = FakeOs::new(World::default());
+    optimize::apply(&os, &all_recommended()).unwrap();
+    let applied = os.machine();
+    let plan = actions::plan_restore(&os, &manifest::all(), &[], false);
+    *os.fail_at.lock().unwrap() = Some(os.ticks() + 3);
+    assert!(!engine::run(&os, &plan).ok);
+    assert_eq!(os.machine(), applied);
+    assert_eq!(optimize::restorable(&os).len(), 4);
+}
+
+#[test]
+fn restoring_does_not_fail_when_a_value_is_already_gone() {
+    let os = FakeOs::new(World::default());
+    optimize::apply(&os, &ids(&["transparency"])).unwrap();
+    os.reg_del(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency").unwrap();
+    assert_eq!(optimize::restore(&os, &[]).unwrap(), 1);
+    assert!(optimize::restorable(&os).is_empty());
 }

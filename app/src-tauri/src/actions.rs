@@ -252,6 +252,10 @@ pub fn plan(os: &dyn Os, all: &[Manifest], m: &Manifest, action: Action, resolve
 pub fn plan_restore(os: &dyn Os, all: &[Manifest], installed_by_app: &[String], uninstall: bool) -> Plan {
     let mut steps: Vec<Step> = all.iter().filter(|m| status(os, m).active).flat_map(|m| deactivate_steps(os, m)).collect();
     steps.push(Step::RestoreOriginals);
+    let tweaks = crate::optimize::restorable(os);
+    if !tweaks.is_empty() {
+        steps.push(Step::RestoreTweaks { tweaks });
+    }
     if uninstall {
         for m in all.iter().filter(|m| installed_by_app.contains(&m.id) && status(os, m).installed) {
             if let Ok(id) = winget_id(m) {
