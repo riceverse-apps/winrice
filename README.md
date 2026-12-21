@@ -19,6 +19,9 @@ Customize Windows 11 with one click: a catalog of community "rice" tools (tiling
 - **History with undo** (newest change first), favorites, light/dark/system mode and accent color.
 - **No telemetry.** Nothing leaves your computer except the downloads you ask for (GitHub, winget).
 
+![Speed up tab: suggestions for this PC](docs/img/speed-up-suggestions.png)
+![Speed up tab: safe tweaks, with warnings on the optional ones](docs/img/speed-up-tweaks.png)
+
 ## Install
 
 1. Download the installer and its `.sha256` file from [Releases](https://github.com/riceverse-apps/winrice/releases).

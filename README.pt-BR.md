@@ -19,6 +19,9 @@ Personalize o Windows 11 com um clique: um catálogo de ferramentas de "rice" da
 - **Histórico com desfazer** (da mudança mais recente para trás), favoritos, modo claro/escuro/sistema e cor de destaque.
 - **Sem telemetria.** Nada sai do seu computador, exceto os downloads que você pede (GitHub, winget).
 
+![Aba Acelerar: sugestões para este PC](docs/img/speed-up-suggestions.png)
+![Aba Acelerar: ajustes seguros, com avisos nos opcionais](docs/img/speed-up-tweaks.png)
+
 ## Instalar
 
 1. Baixe o instalador na página de [Releases](https://github.com/riceverse-apps/winrice/releases), junto com o arquivo `.sha256`.

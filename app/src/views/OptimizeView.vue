@@ -106,7 +106,8 @@ const selectRecommended = () => (picked.value = new Set(tweaks.value.filter((x) 
 .btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .note { border-color: var(--warning); }
 ul { list-style: none; padding: 0; margin: 8px 0; }
-.sugg li { display: flex; gap: 10px; padding: 6px 0; align-items: baseline; }
+.sugg li { display: grid; grid-template-columns: 6.5rem 1fr; gap: 10px; padding: 6px 0; align-items: baseline; }
+.sugg .lvl { justify-self: start; }
 .lvl { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
 .sugg li.high .lvl { border-color: var(--danger); }
 .sugg li.medium .lvl { border-color: var(--warning); }
