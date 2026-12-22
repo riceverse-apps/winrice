@@ -115,9 +115,19 @@ pub fn with_block(text: &str, tool: &str, content: &str) -> String {
 /// (0x8A15002B: no applicable update, 0x8A150061: package already installed).
 const ALREADY_INSTALLED: [i32; 2] = [-1978335189, -1978335135];
 
+/// 0x8A150016: several versions/entries of the package are installed and none was chosen.
+const MULTIPLE_VERSIONS: i32 = -1978335210;
+
 /// Runs winget. Returns true when `install` found the package already there.
 fn winget(os: &dyn Os, verb: &str, id: &str) -> Result<bool, String> {
-    let code = os.run("winget", &winget_args(verb, id))?;
+    let mut code = os.run("winget", &winget_args(verb, id))?;
+    if verb == "uninstall" && code == MULTIPLE_VERSIONS {
+        // Some installers register more than one entry under one package (GlazeWM also installs
+        // Zebar), and winget then refuses to pick. Remove all of what this package installed.
+        let mut args = winget_args(verb, id);
+        args.push("--all-versions".into());
+        code = os.run("winget", &args)?;
+    }
     if code == 0 {
         Ok(false)
     } else if verb == "install" && ALREADY_INSTALLED.contains(&code) {
