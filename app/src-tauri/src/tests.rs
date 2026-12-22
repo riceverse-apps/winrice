@@ -58,6 +58,7 @@ fn assert_rollback_everywhere(initial: World, m: &Manifest, action: Action) {
     let ok = engine::run(&probe, &plan);
     assert!(ok.ok, "{} {:?} should succeed: {:?}", m.id, action, ok.error);
     let total = probe.ticks();
+    let expected = probe.machine();
     assert!(total > 0);
 
     for n in 0..total {
@@ -65,7 +66,13 @@ fn assert_rollback_everywhere(initial: World, m: &Manifest, action: Action) {
         let plan = actions::plan(&os, &all, m, action, false).unwrap();
         *os.fail_at.lock().unwrap() = Some(n);
         let out = engine::run(&os, &plan);
-        assert!(!out.ok && out.rolled_back, "{} {:?}: failure at op {n} must roll back", m.id, action);
+        if out.ok {
+            // The one failure the engine tolerates: a tool's own `stop` command (the process is then
+            // killed and checked). The result must still be exactly the normal one.
+            assert_eq!(os.machine(), expected, "{} {:?}: tolerated failure at op {n} gave a different result", m.id, action);
+            continue;
+        }
+        assert!(out.rolled_back, "{} {:?}: failure at op {n} must roll back", m.id, action);
         assert!(out.rollback_errors.is_empty(), "rollback errors at op {n}: {:?}", out.rollback_errors);
         assert_eq!(os.machine(), initial, "{} {:?}: machine changed after failure at op {n}", m.id, action);
     }

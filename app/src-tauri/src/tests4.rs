@@ -106,11 +106,17 @@ fn pause_and_resume_are_all_or_nothing() {
     // pause
     let probe = FakeOs::new(rice());
     assert!(profiles::switch(&probe, &all, &[]).outcome.ok);
+    let paused = probe.machine();
     for n in 0..probe.ticks() {
         let os = FakeOs::new(rice());
         *os.fail_at.lock().unwrap() = Some(n);
         let r = profiles::switch(&os, &all, &[]);
-        assert!(!r.outcome.ok && r.outcome.rolled_back, "pause op {n}");
+        if r.outcome.ok {
+            // only a tool's own `stop` command may fail without aborting; the result must be the normal one
+            assert_eq!(os.machine(), paused, "pause op {n}: tolerated failure gave a different result");
+            continue;
+        }
+        assert!(r.outcome.rolled_back, "pause op {n}");
         assert_eq!(os.machine(), rice(), "pause op {n} left a mess");
     }
     // resume

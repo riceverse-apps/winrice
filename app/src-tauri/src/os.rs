@@ -45,12 +45,30 @@ pub trait Os: Send + Sync {
 }
 
 pub fn winget_args(verb: &str, id: &str) -> Vec<String> {
-    let mut a = vec![verb.to_string(), "--id".into(), id.into(), "-e".into(), "--silent".into()];
+    // Always name the source and accept its agreements. Without --source winget asks the Microsoft
+    // Store source too; when that one is unreachable (0x8A15003B) the install aborts, and for
+    // `uninstall` it stops at a Y/N prompt nobody can answer (0x8A150042).
+    let mut a = vec![verb.to_string(), "--id".into(), id.into(), "-e".into(), "--silent".into(), "--source".into(), "winget".into(), "--accept-source-agreements".into()];
     if verb == "install" {
         a.push("--accept-package-agreements".into());
-        a.push("--accept-source-agreements".into());
     }
     a
+}
+
+#[cfg(test)]
+mod winget_args_tests {
+    use super::winget_args;
+
+    #[test]
+    fn install_and_uninstall_both_name_the_winget_source_and_accept_its_agreements() {
+        for verb in ["install", "uninstall"] {
+            let a = winget_args(verb, "A.B");
+            let at = a.iter().position(|x| x == "--source").expect("--source");
+            assert_eq!(a[at + 1], "winget");
+            assert!(a.contains(&"--accept-source-agreements".to_string()), "{verb}");
+        }
+        assert!(winget_args("install", "A.B").contains(&"--accept-package-agreements".to_string()));
+    }
 }
 
 #[cfg(windows)]
@@ -62,6 +80,7 @@ mod real {
     use std::os::windows::process::CommandExt;
     use std::path::Path;
     use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const DETACHED_PROCESS: u32 = 0x0000_0008;
@@ -180,13 +199,29 @@ mod real {
         }
 
         fn run(&self, program: &str, args: &[String]) -> Result<i32, String> {
-            hidden(program, args)
+            // A command that never returns (a tool's `stop` waiting for a daemon that does not answer)
+            // must not freeze WinRice for good: give it a limit, then end it and report the failure.
+            // Installers get much longer than ordinary commands.
+            let limit = if program.eq_ignore_ascii_case("winget") { Duration::from_secs(20 * 60) } else { Duration::from_secs(20) };
+            let mut child = hidden(program, args)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
-                .status()
-                .map(|s| s.code().unwrap_or(-1))
-                .map_err(|e| format!("{program}: {e}"))
+                .spawn()
+                .map_err(|e| format!("{program}: {e}"))?;
+            let start = Instant::now();
+            loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => return Ok(status.code().unwrap_or(-1)),
+                    Ok(None) if start.elapsed() >= limit => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Err(format!("{program} did not finish within {} seconds", limit.as_secs()));
+                    }
+                    Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+                    Err(e) => return Err(format!("{program}: {e}")),
+                }
+            }
         }
 
         fn spawn(&self, program: &str, args: &[String]) -> Result<(), String> {
@@ -200,14 +235,25 @@ mod real {
         }
 
         fn process_running(&self, name: &str) -> bool {
-            let out = hidden("tasklist", &["/FI".into(), format!("IMAGENAME eq {name}"), "/NH".into(), "/FO".into(), "CSV".into()]).output();
-            out.map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains(&name.to_lowercase()))
-                .unwrap_or(false)
+            !self.process_ids(name).is_empty()
         }
 
         fn kill_process(&self, name: &str) -> Result<(), String> {
-            // taskkill exits non-zero when no such process exists; that is fine.
-            self.run("taskkill", &["/IM".into(), name.into(), "/F".into()]).map(|_| ())
+            // Ends every process with this name through the Windows API. No `taskkill` (it can fail with
+            // "wrong user name or password" in some sessions, and sysinfo's own kill calls it too).
+            // A process that is already gone is fine.
+            use windows_sys::Win32::Foundation::CloseHandle;
+            use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+            for pid in self.process_ids(name) {
+                unsafe {
+                    let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+                    if !h.is_null() {
+                        TerminateProcess(h, 1);
+                        CloseHandle(h);
+                    }
+                }
+            }
+            Ok(())
         }
 
         fn run_key_get(&self, name: &str) -> Option<String> {
@@ -273,11 +319,14 @@ mod real {
         }
 
         fn process_ids(&self, name: &str) -> Vec<u32> {
-            let out = hidden("tasklist", &["/FI".into(), format!("IMAGENAME eq {name}"), "/NH".into(), "/FO".into(), "CSV".into()]).output();
-            let Ok(out) = out else { return vec![] };
-            String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .filter_map(|l| l.split("\",\"").nth(1).and_then(|pid| pid.trim_matches('"').parse().ok()))
+            // Read the process table directly. `tasklist` is not used: in some sessions it fails with
+            // "wrong user name or password", which made a running tool look like it never started.
+            let mut sys = sysinfo::System::new();
+            sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+            sys.processes()
+                .iter()
+                .filter(|(_, p)| p.name().to_string_lossy().eq_ignore_ascii_case(name))
+                .map(|(pid, _)| pid.as_u32())
                 .collect()
         }
 

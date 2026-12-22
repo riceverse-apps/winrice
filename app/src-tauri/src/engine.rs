@@ -142,7 +142,9 @@ fn wait_for(os: &dyn Os, process: &str, want_running: bool) -> bool {
 /// process is still there, it is killed; and finally we CHECK that it is gone.
 fn stop_process(os: &dyn Os, stop: Option<&[String]>, process: &str) -> Result<(), String> {
     if let Some((program, args)) = stop.and_then(|s| s.split_first()) {
-        os.run(program, args)?;
+        // The tool's own stop command is only the polite first try. If it fails, is missing or hangs
+        // (it is cut off after a time limit), fall through: the process is killed and then CHECKED.
+        let _ = os.run(program, args);
     }
     if !wait_for(os, process, false) {
         os.kill_process(process)?;
